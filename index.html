@@ -886,7 +886,7 @@ const aGame = g => ({ title: g.title, downloadUrl: aHttps(g.downloadUrl), coverU
 const aSoft = s => ({ title: s.title, downloadUrl: aHttps(s.downloadUrl), coverUrl: aHttps(s.coverUrl), version: s.version, platforms: (s.platforms || []).join(' • '), requirements: s.requirements, tutorial: s.tutorial });
 const A_LAB = { film: 'Film', serie: 'Série', anime: 'Animé' };
 const aMedia = m => ({ title: m.title, label: A_LAB[m.type], downloadUrl: aHttps(m.downloadUrl), infoUrl: aHttps(m.infoUrl), coverUrl: aHttps(m.coverUrl),
-  duration: m.type !== 'film' && m.episodeDuration ? `${m.durationOrSeasons} • ${m.episodeDuration}` : m.durationOrSeasons, description: m.description });
+  duration: m.type !== 'film' && m.episodeDuration ? `${m.durationOrSeasons} • ${m.episodeDuration}` : m.durationOrSeasons, badge: m.badge, description: m.description });
 // Requêtes d'annonce pour une liste de contenus d'une catégorie (kind « added » ou « updated » pour les jeux)
 function announceFor(cat, list, kind){
   if (!list.length) return [];
