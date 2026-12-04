@@ -344,7 +344,7 @@ body.no-anim ol.list li.fresh{animation:none!important}
 
 <header class="top">
   <a class="brand" href="./"><img src="logo.png" alt="" /><span><b class="grad">CG Launcher</b><small>ADMINISTRATION</small></span></a>
-  <div class="topr"><button class="icon-btn" id="thOpen" type="button" title="Personnaliser" aria-label="Personnaliser">🎨</button><div class="who hidden" id="who"><span id="whoName"></span><button class="ghost sm" id="logout" type="button">Déconnexion</button></div></div>
+  <div class="topr"><button class="icon-btn" id="thOpen" type="button" title="Personnaliser" aria-label="Personnaliser">🎨</button><div class="who hidden" id="who"><button class="ghost sm" id="histBtn" type="button" title="Voir et annuler les dernières modifications">⏪ Historique</button><span id="whoName"></span><button class="ghost sm" id="logout" type="button">Déconnexion</button></div></div>
 </header>
 
 <!-- Connexion -->
@@ -378,7 +378,7 @@ body.no-anim ol.list li.fresh{animation:none!important}
       <button class="ghost sm" id="refresh" type="button">Actualiser</button>
     </div>
     <div class="pend hidden" id="pend"></div>
-    <div class="selbar hidden" id="selbar"><span class="cnt" id="selcnt"></span><button class="ghost sm" id="selAll" type="button">Tout sélectionner</button><button class="cta sm" id="selPub" type="button" disabled>Publier la sélection</button><button class="cta sm" id="selAnn" type="button" disabled>Annoncer sur Discord</button><button class="cta sm dangerfill" id="selDel" type="button" disabled>Supprimer la sélection</button><button class="ghost sm" id="selCancel" type="button">Annuler</button></div>
+    <div class="selbar hidden" id="selbar"><span class="cnt" id="selcnt"></span><button class="ghost sm" id="selAll" type="button">Tout sélectionner</button><button class="cta sm" id="selPub" type="button" disabled>Publier la sélection</button><button class="ghost sm" id="selSched" type="button" disabled>⏰ Programmer…</button><button class="cta sm" id="selAnn" type="button" disabled>Annoncer sur Discord</button><button class="cta sm dangerfill" id="selDel" type="button" disabled>Supprimer la sélection</button><button class="ghost sm" id="selCancel" type="button">Annuler</button></div>
     <ol class="list" id="list"></ol>
     <div class="more hidden" id="more"></div>
     <div class="empty hidden" id="empty"></div>
@@ -592,10 +592,10 @@ const PAGE = 20;
 let view = 'list', shown = PAGE, freshFrom = -1, vtOn = false, vtSet = new Set();
 try { if (localStorage.getItem('cg_admin_view') === 'grid') view = 'grid'; } catch {}
 // Onglets visibles : seulement les catégories autorisées pour ce compte ; « Admins » réservé au propriétaire
-const visibleTabs = () => ['home', ...ORDER.filter(c => me && me.permissions && (me.permissions[PERM_OF[c]] || me.permissions.delete_games)), ...(me && me.isOwner ? ['admins'] : [])];
+const visibleTabs = () => ['home', ...ORDER.filter(c => me && me.permissions && (me.permissions[PERM_OF[c]] || me.permissions.delete_games)), ...(me ? ['admins'] : [])];
 CATS.home = { name:'Accueil', title:'Accueil', desc:'Choisis les contenus du slider et des « Ajouts récents » de la page d\'accueil de l\'application.',
   icon:'<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/>' };
-CATS.admins = { name:'Admins', title:'Administrateurs', desc:'Choisis qui peut gérer le catalogue et avec quels droits. Réservé au propriétaire.',
+CATS.admins = { name:'Admins', title:'Administrateurs', desc:'Qui peut gérer le catalogue et avec quels droits. Tout le monde peut consulter la liste, seule la propriétaire peut la modifier.',
   icon:'<path d="M12 3 4 6v6c0 4.5 3.2 8.2 8 9 4.8-.8 8-4.5 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/>' };
 
 /* ===== Utilitaires ===== */
@@ -649,6 +649,7 @@ function logout(msg){ token = null; store.del('cg_token'); showLogin(msg); }
 async function boot(){
   $('#loginBtn').onclick = startLogin;
   $('#logout').onclick = () => logout();
+  $('#histBtn').onclick = openHistory;
   const h = readHash();
   if (h?.error) return showLogin(h.error);
   token = h?.token || store.get('cg_token');
@@ -659,7 +660,7 @@ async function boot(){
     store.set('cg_token', token);
     $('#whoName').textContent = me.name; $('#who').classList.remove('hidden');
     $('#loginView').classList.add('hidden'); $('#appView').classList.remove('hidden');
-    buildTabs(); await load(); if (me.isOwner) await loadAdmins(); render();
+    buildTabs(); await load(); await loadAdmins(); render();
   } catch (e) {
     if (e.status === 403) logout("Ce compte Discord n'est pas autorisé à modifier le catalogue.");
     else if (e.status === 401) logout('Ta session a expiré. Reconnecte-toi.');
@@ -735,7 +736,7 @@ function render(){
     const canPick = selMode && it._status !== 'deleted';
     return `<li class="${it._status === 'deleted' ? 'isdel' : ''}${canPick ? ' selectable' : ''}${picked.has(it.id) ? ' picked' : ''}${freshFrom >= 0 && i >= freshFrom ? ' fresh' : ''}" style="${vtOn && vtSet.has(i) ? 'view-transition-name:vt' + i + ';' : ''}--d:${Math.max(0, i - freshFrom)}" ${canPick ? `data-p="${esc(it.id)}"` : ''}>${selMode ? `<input type="checkbox" class="rowchk" ${canPick ? '' : 'disabled'} ${picked.has(it.id) ? 'checked' : ''} tabindex="-1">` : ''}<span class="idx">${String(i + 1).padStart(2, '0')}</span>
       ${img ? `<img class="thumb" src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">` : '<span class="thumb"></span>'}
-      <div class="ttl"><b>${esc(it.title)}${st ? `<i class="st${st[1]}">${st[0]}</i>` : ''}</b><span>${esc(cfg.sub(it)) || '&nbsp;'}</span></div>
+      <div class="ttl"><b>${esc(it.title)}${st ? `<i class="st${st[1]}">${st[0]}</i>` : ''}${it._publishAt ? `<i class="st" title="Publication programmée">⏰ ${esc(fmtWhen(it._publishAt))}</i>` : ''}</b><span>${esc(cfg.sub(it)) || '&nbsp;'}</span></div>
       ${selMode ? '' : `<div class="acts">${canManage ? `<button class="ghost sm" type="button" data-e="${esc(it.id)}">Modifier</button>` : ''}
       ${canDel ? `<button class="ghost sm danger" type="button" data-d="${esc(it.id)}">Supprimer</button>` : ''}</div>`}</li>`;
   }).join('');
@@ -758,6 +759,8 @@ function render(){
   const pendSel = all.filter(x => picked.has(x.id) && (x._status === 'new' || x._status === 'edited'));
   $('#selPub').disabled = pendSel.length === 0; $('#selPub').classList.toggle('hidden', !canManage);
   $('#selPub').onclick = () => confirmPublishSel(pendSel);
+  $('#selSched').disabled = pendSel.length === 0; $('#selSched').classList.toggle('hidden', !canManage);
+  $('#selSched').onclick = () => openSchedule(pendSel);
   $('#selAll').textContent = pickable.length > 0 && pickable.every(i => picked.has(i.id)) ? 'Tout désélectionner' : 'Tout sélectionner';
   $('#list').querySelectorAll('[data-p]').forEach(li => li.onclick = () => { const id = li.dataset.p; picked.has(id) ? picked.delete(id) : picked.add(id); render(); });
   $('#selAll').onclick = () => { const allOn = pickable.length > 0 && pickable.every(i => picked.has(i.id)); pickable.forEach(i => allOn ? picked.delete(i.id) : picked.add(i.id)); render(); };
@@ -831,8 +834,9 @@ function renderAdmins(){
     <div>${admins.map(a => `<div class="adm"><div class="who2"><b>${esc(a.username)}${a.isOwner ? '<i class="st" style="color:#fcd34d;background:#f59e0b1f;border-color:#f59e0b55">Propriétaire</i>' : ''}</b><code>${esc(a.discordId)}</code>
         <small>${a.isOwner ? 'Tous les droits, non modifiable.' : esc(a.note || '') + (a.grantedAt ? (a.note ? ' • ' : '') + 'Accordé le ' + esc(a.grantedAt) : '')}</small>
         <div class="pc">${PERM_LABELS.map(([k, l]) => `<span class="${a.permissions[k] ? '' : 'off'}">${esc(l)}</span>`).join('')}</div></div>
-        ${a.isOwner ? '' : `<div class="acts"><button class="ghost sm" type="button" data-ae="${esc(a.discordId)}">Modifier</button><button class="ghost sm danger" type="button" data-ad="${esc(a.discordId)}">Retirer</button></div>`}</div>`).join('')}</div>
-    <form class="afrm" id="af"><h4 id="aft">Ajouter un admin</h4>
+        ${a.isOwner || !(me && me.isOwner) ? '' : `<div class="acts"><button class="ghost sm" type="button" data-ae="${esc(a.discordId)}">Modifier</button><button class="ghost sm danger" type="button" data-ad="${esc(a.discordId)}">Retirer</button></div>`}</div>`).join('')}</div>
+    ${!(me && me.isOwner) ? '<p class="sub" style="margin-top:16px">Lecture seule : seule la propriétaire peut ajouter ou retirer un admin (depuis l\'application, en cliquant sur un membre, ou ici).</p>' : ''}
+    <form class="afrm" id="af"${!(me && me.isOwner) ? ' style="display:none"' : ''}><h4 id="aft">Ajouter un admin</h4>
       <div class="row">
         <div><label class="f" for="a-id">ID Discord <i>*</i></label><input class="fi" id="a-id" inputmode="numeric" placeholder="Ex : 839201948271630192" required><div class="hint">Clic droit sur le profil Discord → Copier l'identifiant.</div></div>
         <div><label class="f" for="a-name">Pseudo</label><input class="fi" id="a-name" maxlength="40" placeholder="Ex : Alex"></div>
@@ -842,6 +846,7 @@ function renderAdmins(){
       <div class="checks">${PERM_LABELS.map(([k, l]) => `<label class="chk"><input type="checkbox" data-p="${k}">${esc(l)}</label>`).join('')}</div>
       <div class="mf" style="padding:16px 0 0;border:0"><button class="ghost" type="button" id="a-all">Tout cocher</button><button class="ghost hidden" type="button" id="a-cancel">Annuler la modification</button><button class="cta" type="submit" id="a-save">Enregistrer l'admin</button></div>
     </form></section>`;
+  if (!(me && me.isOwner)) return;
   const f = $('#af');
   const reset = () => { f.reset(); $('#aft').textContent = 'Ajouter un admin'; $('#a-cancel').classList.add('hidden'); $('#a-id').readOnly = false; };
   v.querySelectorAll('[data-ae]').forEach(b => b.onclick = () => {
@@ -990,6 +995,62 @@ function confirmPublishSel(list){
       if (!r.nothing && ann.length) { const msg = await sendAnnounce(ann); if (msg) toast(base + ' ' + msg, /non envoy/.test(msg)); }
     } catch (ex) { close(); if (ex.status === 401) logout('Ta session a expiré. Reconnecte-toi.'); else toast(ex.message, true); }
   };
+}
+
+/* ===== 0.70 : publication programmée + historique avec annulation ===== */
+const JOURS = ['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
+function fmtWhen(ms){ const d = new Date(ms); return JOURS[d.getDay()].slice(0,3) + '. ' + d.toLocaleDateString('fr-FR', { day:'numeric', month:'short' }) + ' ' + d.toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit' }); }
+const pad2 = n => String(n).padStart(2, '0');
+const toLocalInput = d => `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+function nextWeekday(dow, hh, mm){ const d = new Date(); d.setHours(hh, mm, 0, 0); let add = (dow - d.getDay() + 7) % 7; if (add === 0 && d.getTime() <= Date.now() + 60000) add = 7; d.setDate(d.getDate() + add); return d; }
+function openSchedule(list){
+  if (!list.length) return;
+  const def = new Date(Date.now() + 3600000); def.setMinutes(0, 0, 0);
+  const days = [1,2,3,4,5,6,0].map(d => `<button type="button" class="ghost sm" data-dow="${d}">${JOURS[d].slice(0,3)}.</button>`).join('');
+  const names = list.slice(0, 6).map(i => `<li>${esc(i.title)}</li>`).join('') + (list.length > 6 ? `<li>… et ${list.length - 6} autre(s)</li>` : '');
+  $('#modalHost').innerHTML = `<div class="overlay" id="ov"><div class="modal sm2">
+    <div class="mh"><h3>Programmer la publication</h3></div>
+    <div style="padding:20px 22px;font-size:14px;line-height:1.6;color:#ffffffb3">Ces contenus seront mis en ligne (et annoncés sur Discord) automatiquement à la date choisie :<ul style="margin:8px 0 14px 18px;padding:0">${names}</ul>
+      <label style="display:block;font-size:12px;margin-bottom:6px">Date et heure (ton heure locale)</label>
+      <input type="datetime-local" id="schAt" value="${toLocalInput(def)}" style="width:100%;padding:10px;border-radius:10px;background:#0006;color:#fff;border:1px solid #ffffff26">
+      <div style="margin:12px 0 4px;font-size:12px">Ou le prochain… (à l'heure ci-dessus)</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">${days}</div>
+      <div id="schHint" style="margin-top:10px;font-size:13px;color:#f4f4f5"></div></div>
+    <div class="mf"><button class="ghost" type="button" id="cancel">Annuler</button><button class="ghost" type="button" id="schOff">Retirer la programmation</button><button class="cta" type="button" id="yes">Programmer</button></div></div></div>`;
+  const close = () => { $('#modalHost').innerHTML = ''; };
+  const hint = () => { const v = new Date($('#schAt').value); $('#schHint').textContent = isNaN(v) ? '' : 'Publication prévue : ' + JOURS[v.getDay()] + ' ' + v.toLocaleDateString('fr-FR', { day:'numeric', month:'long' }) + ' à ' + v.toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit' }); };
+  hint(); $('#schAt').oninput = hint;
+  $('#modalHost').querySelectorAll('[data-dow]').forEach(b => b.onclick = () => { const cur = new Date($('#schAt').value); const d = nextWeekday(Number(b.dataset.dow), isNaN(cur) ? 12 : cur.getHours(), isNaN(cur) ? 0 : cur.getMinutes()); $('#schAt').value = toLocalInput(d); hint(); });
+  $('#cancel').onclick = close;
+  const run = async (at) => {
+    $('#yes').disabled = true; $('#schOff').disabled = true;
+    try {
+      let r;
+      for (const it of list) {
+        const ann = at ? [...announceFor(current, it._status === 'new' ? [it] : [], current === 'games' ? 'games_added' : undefined), ...(current === 'games' && it._status === 'edited' ? announceFor('games', [it], 'games_updated') : [])] : undefined;
+        r = await api('/admin/schedule', { category: current, id: it.id, at, announce: ann });
+      }
+      catalog = { version: r.version, items: r.items, pending: r.pending, home: r.home }; selMode = false; picked.clear(); close(); render();
+      toast(at ? `Publication programmée : ${fmtWhen(at)}.` : 'Programmation retirée.');
+    } catch (ex) { close(); if (ex.status === 401) logout('Ta session a expiré. Reconnecte-toi.'); else toast(ex.message, true); }
+  };
+  $('#yes').onclick = () => { const v = new Date($('#schAt').value).getTime(); if (!v || v < Date.now()) return toast('Choisis une date dans le futur.', true); run(v); };
+  $('#schOff').onclick = () => run(null);
+}
+const H_LABEL = { save:'✏️ Modification', delete:'🗑️ Suppression', publish:'🚀 Publication', discard:'↩️ Brouillon annulé', schedule:'⏰ Programmation', home:'🏠 Accueil', backup:'💾 Sauvegarde' };
+async function openHistory(){
+  $('#modalHost').innerHTML = `<div class="overlay" id="ov"><div class="modal"><div class="mh"><h3>Historique des modifications</h3></div><div id="hBody" style="padding:14px 22px;max-height:60vh;overflow:auto;font-size:13px;color:#ffffffb3">Chargement…</div><div class="mf"><button class="ghost" type="button" id="cancel">Fermer</button></div></div></div>`;
+  const close = () => { $('#modalHost').innerHTML = ''; };
+  $('#cancel').onclick = close;
+  const draw = (hist) => {
+    $('#hBody').innerHTML = hist.length ? hist.map(h => `<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #ffffff14"><div style="flex:1;min-width:0"><b style="color:#fff">${H_LABEL[h.action] || esc(h.action)}</b> — ${esc(h.title || (h.count + ' élément(s)'))}<br><small>${esc(h.by)} · ${esc(fmtWhen(h.at))}${h.undone ? ' · <i>annulée</i>' : ''}</small></div>${h.undone || h.action === 'backup' ? '' : `<button class="ghost sm" data-u="${esc(h.id)}" type="button">Annuler</button>`}</div>`).join('') : 'Aucune modification enregistrée.';
+    $('#hBody').querySelectorAll('[data-u]').forEach(b => b.onclick = async () => {
+      b.disabled = true;
+      try { const r = await api('/admin/undo', { historyId: b.dataset.u }); catalog = { version: r.version, items: r.items, pending: r.pending, home: r.home }; render(); toast('Action annulée.'); const h2 = await api('/admin/history', {}); draw(h2.history); }
+      catch (ex) { toast(ex.message, true); b.disabled = false; }
+    });
+  };
+  try { draw((await api('/admin/history', {})).history); } catch (ex) { $('#hBody').textContent = ex.message; }
 }
 function confirmDiscard(){
   $('#modalHost').innerHTML = `<div class="overlay" id="ov"><div class="modal sm2">
