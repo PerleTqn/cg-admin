@@ -352,14 +352,14 @@ body.no-anim ol.list li.fresh{animation:none!important}
 
 /* ===== CG Bot Chat ===== */
 #cgb{display:none}#cgb.on{display:block}
-#cgbFab{position:fixed;right:max(22px,env(safe-area-inset-right,0px));bottom:max(22px,env(safe-area-inset-bottom,0px));width:76px;border:none;background:none;cursor:pointer;z-index:70;padding:0;animation:cgbBob 4s ease-in-out infinite;filter:drop-shadow(0 6px 10px #0009)}
+#cgbFab{position:fixed;right:max(22px,env(safe-area-inset-right,0px));bottom:max(22px,env(safe-area-inset-bottom,0px));width:76px;border:none;background:none;cursor:pointer;z-index:70;padding:0;animation:cgbBob 2.4s ease-in-out infinite;filter:drop-shadow(0 6px 10px #0009)}
 #cgbFab svg{width:76px;height:auto;display:block}#cgbFab:hover{filter:drop-shadow(0 6px 14px #7c5cffcc)}
 @keyframes cgbBob{0%,100%{translate:0 0}50%{translate:0 -6px}}
 #toTop{bottom:calc(max(22px,env(safe-area-inset-bottom,0px)) + 96px)!important}
 #cgbPanel{position:fixed;right:max(22px,env(safe-area-inset-right,0px));bottom:calc(max(22px,env(safe-area-inset-bottom,0px)) + 90px);width:400px;max-width:calc(100vw - 24px);height:600px;max-height:calc(100vh - 130px);background:linear-gradient(180deg,#171332,#100e22);border:1px solid #2a2648;border-radius:20px;box-shadow:0 20px 60px #000a,0 0 0 1px #7c5cff22;display:flex;flex-direction:column;overflow:hidden;z-index:69;transform-origin:bottom right;transition:transform .25s cubic-bezier(.2,1.2,.4,1),opacity .2s;color:#ecebff;font-family:inherit}
 #cgbPanel.closed{transform:scale(.7) translateY(30px);opacity:0;pointer-events:none}
 #cgbPanel .ph{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid #2a2648;background:#1a1540}
-#cgbPanel .av{width:46px;flex:none;animation:cgbBob 4s ease-in-out infinite;filter:drop-shadow(0 4px 6px #0008)}#cgbPanel .av svg{width:46px;height:auto;display:block}
+#cgbPanel .av{width:46px;flex:none;animation:cgbBob 2.4s ease-in-out infinite;filter:drop-shadow(0 4px 6px #0008)}#cgbPanel .av svg{width:46px;height:auto;display:block}
 #cgbPanel .nm{font-weight:700;font-size:15px}#cgbPanel .cgst{font-size:11px;color:#9a98c4}#cgbPanel .sp{flex:1}
 #cgbPanel .ib{background:none;border:1px solid #2a2648;color:#9a98c4;border-radius:9px;width:30px;height:30px;cursor:pointer;font-size:14px}#cgbPanel .ib:hover{color:#fff;border-color:#7c5cff}
 #cgbMsgs{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px;scroll-behavior:smooth}
@@ -382,7 +382,7 @@ body.no-anim ol.list li.fresh{animation:none!important}
 #cgbPanel .cghint{font-size:11px;color:#9a98c4;padding:0 12px 8px;background:#120f28}
 
 /* le robot flotte même si les animations du site sont coupées */
-body.no-anim #cgbFab,body.no-anim #cgbPanel .av{animation:cgbBob 4s ease-in-out infinite!important}
+body.no-anim #cgbFab,body.no-anim #cgbPanel .av{animation:cgbBob 2.4s ease-in-out infinite!important}
 body.no-anim #cgbPanel .spin{animation:cgbSp .7s linear infinite!important}
 body.no-anim #cgbPanel{transition:transform .25s cubic-bezier(.2,1.2,.4,1),opacity .2s!important}
 </style>
