@@ -1441,6 +1441,13 @@ function unlock(ph,multi){txt.disabled=false;sendB.disabled=false;txt.placeholde
 function ask(html,chips,ph,multi){return new Promise(res=>{const my=runId;bot(html,chips);
   chipCb=k=>{chipCb=null;textCb=null;lock();if(my===runId)res({chip:k})};
   textCb=t=>{chipCb=null;textCb=null;lock();you(t);if(my===runId)res({text:t})};unlock(ph||'Écris ici…',multi)})}
+function askMulti(html,opts){return new Promise(res=>{const my=runId;const d=bot(html);const c=document.createElement('div');c.className='chips';const sel=new Set();
+  const done=v=>{chipCb=null;textCb=null;lock();c.querySelectorAll('button').forEach(x=>x.disabled=true);if(my===runId)res(v)};
+  opts.forEach(o=>{const b=document.createElement('button');b.type='button';b.className='chip cgghost';b.textContent=o;b.onclick=()=>{if(sel.has(o)){sel.delete(o);b.className='chip cgghost'}else{sel.add(o);b.className='chip'}};c.appendChild(b)});
+  const ok=document.createElement('button');ok.type='button';ok.className='chip';ok.textContent='✔ Valider';ok.style.borderColor='#3ddc97';ok.onclick=()=>{you(sel.size?[...sel].join(', '):'Aucune');done({cats:[...sel]})};
+  const sk=document.createElement('button');sk.type='button';sk.className='chip cgghost';sk.textContent='Passer';sk.onclick=()=>{you('Passer');done({cats:[]})};
+  const al=document.createElement('button');al.type='button';al.className='chip cgghost';al.textContent='Passer tout';al.onclick=()=>{you('Passer tout');done({all:true})};
+  c.append(ok,sk,al);d.appendChild(c);scroll();lock()})}
 function submit(){const t=txt.value.trim();if(!t||!textCb)return;textCb(t)}
 sendB.onclick=submit;
 txt.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();submit()}});
@@ -1462,6 +1469,8 @@ async function fillOne(k,l){
   if(isMedia(k)) f.type=k;
   if(!isMedia(k)){ f.isFree=true; if(l.version) f.version=l.version; }
   if(l.dl) f.downloadUrl=l.dl;
+  if(l.cats&&l.cats.length) f.categories=l.cats;
+  if(l.tuto) f.tutorial=l.tuto;
   if(!f.title) throw new Error('titre introuvable sur cette page');
   const s=await api('/admin/save',{category:cat,item:f});
   catalog={version:s.version,items:s.items,pending:s.pending,home:s.home};
@@ -1506,6 +1515,15 @@ async function run(){
         if(httpsOk(d.text.trim())){l.dl=d.text.trim();break}
         bot('Ce lien doit commencer par https:// — réessaie ou clique sur « Passer ».');
       }
+      if(skipAll)break;
+      if(k==='games'&&typeof GAME_CATS!=='undefined'){
+        const cs=await askMulti(`Quelles <b>catégories</b> pour ${lab} ? <small>Coche puis valide.</small>`,GAME_CATS.map(x=>Array.isArray(x)?x[0]:x));
+        if(my!==runId)return; if(cs.all){skipAll=true;break} l.cats=cs.cats;
+      }
+      if(!media){
+        const tu=await ask(`Quel est le <b>tutoriel</b> de ${lab} ? <small>Une ligne = une étape (Maj + Entrée pour passer à la ligne).</small>`,[['skip','Passer',true],...(links.length>1?[['all','Passer tout',true]]:[])],'Étape 1…\nÉtape 2…',true);
+        if(my!==runId)return; if(tu.chip==='all'){skipAll=true;break} l.tuto=(tu.text||'').trim();
+      }
     }
     await fill(k,links,my);
     if(my!==runId)return;
@@ -1542,6 +1560,8 @@ async function fill(k,links,my){
     f.description?p.push('<b>✓</b> Description'):miss.push('description');
     if(!media){f.requirements?p.push('<b>✓</b> Configuration'):miss.push('configuration');f.version?p.push('<b>✓</b> Version '+E(f.version)):miss.push('version');p.push('<b>✓</b> Gratuit coché')}
     f.downloadUrl?p.push('<b>✓</b> Lien de téléchargement'):miss.push('lien de téléchargement');
+    if(!media){f.tutorial?p.push('<b>✓</b> Tutoriel'):miss.push('tutoriel')}
+    if(k==='games'){f.categories&&f.categories.length?p.push('<b>✓</b> Catégories'):miss.push('catégories')}
     f.coverUrl?p.push('<b>✓</b> Jaquette'):miss.push('jaquette');
     o.portrait&&f.portraitUrl?p.push('<b>✓</b> Portrait'):miss.push('jaquette portrait (à ajouter à la main dans le dossier img)');
     html+=`<div class="res"><div class="h"><span>${E(f.title)}</span><span style="color:#ffb020;font-size:11px">BROUILLON</span></div><div class="f">${p.join(' · ')}${miss.length?'<br><i>⚠ Manque : '+miss.join(', ')+'</i>':''}</div></div>`;
