@@ -380,6 +380,11 @@ body.no-anim ol.list li.fresh{animation:none!important}
 #cgbPanel textarea{flex:1;resize:none;height:44px;max-height:110px;background:#0d0b1e;border:1px solid #2a2648;border-radius:12px;color:#ecebff;padding:11px 12px;font:inherit;font-size:13px;outline:none}#cgbPanel textarea:focus{border-color:#7c5cff}#cgbPanel textarea:disabled{opacity:.5}
 #cgbPanel .send{width:44px;border:none;border-radius:12px;background:linear-gradient(135deg,#7c5cff,#c06bff);color:#fff;font-size:17px;cursor:pointer}#cgbPanel .send:disabled{opacity:.4}
 #cgbPanel .cghint{font-size:11px;color:#9a98c4;padding:0 12px 8px;background:#120f28}
+
+/* le robot flotte même si les animations du site sont coupées */
+body.no-anim #cgbFab,body.no-anim #cgbPanel .av{animation:cgbBob 4s ease-in-out infinite!important}
+body.no-anim #cgbPanel .spin{animation:cgbSp .7s linear infinite!important}
+body.no-anim #cgbPanel{transition:transform .25s cubic-bezier(.2,1.2,.4,1),opacity .2s!important}
 </style>
 </head>
 <body>
