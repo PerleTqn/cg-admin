@@ -1486,7 +1486,7 @@ const httpsOk=u=>/^https:\/\/[^\s]+\.[^\s]+$/i.test(u);
 const noSave='La session a expiré : reconnecte-toi.';
 
 async function fillOne(k,l){
-  const cat=REAL[k]; const r=await api('/admin/autofill',{category:cat,url:l.url,title:''});
+  const cat=REAL[k]; const r=l.r||await api('/admin/autofill',{category:cat,url:l.url,title:''});
   const f={...(r.fields||{})};
   let portrait=true;
   if(!f.portraitUrl){
@@ -1504,6 +1504,21 @@ async function fillOne(k,l){
 }
 function refreshPage(k){ try{ const cat=REAL[k]; if(visibleTabs().includes(cat)&&current!==cat){current=cat;filter='';selMode=false;picked.clear();const s=document.querySelector('#search');if(s)s.value='';} render(); }catch(e){} }
 
+async function readLinks(k,list,my){
+  setFace('chat','Lecture des liens…');
+  const box=bot('Je lis tes liens, un instant…<div class="tk"></div>'); const tk=box.querySelector('.tk');
+  const cat=REAL[k]; let idx=0, good=[], bad=[];
+  const worker=async()=>{ while(idx<list.length){ const l=list[idx++]; const row=document.createElement('div'); row.className='task'; row.innerHTML='<span class="i"><span class="spin"></span></span>'+E(l.url.slice(0,60)); tk.appendChild(row); scroll();
+    try{ const r=await api('/admin/autofill',{category:cat,url:l.url,title:''}); if(!r||!r.fields||!r.fields.title) throw new Error('titre introuvable sur cette page'); l.r=r; l.name=r.fields.title; row.className='task done'; row.innerHTML='<span class="i">✓</span><b>'+E(l.name)+'</b>'; }
+    catch(ex){ l.err=ex.message||'illisible'; row.className='task cgerr'; row.innerHTML='<span class="i">✕</span>'+E(l.url.slice(0,50))+' — '+E(l.err).slice(0,90); }
+    scroll(); } };
+  await Promise.all([worker(),worker(),worker()]);
+  if(my!==runId) return [];
+  good=list.filter(l=>l.r); bad=list.filter(l=>l.err);
+  setFace(good.length?'smile':'sad','En ligne');
+  bot(good.length?`J'ai reconnu <b>${good.length}</b> lien${good.length>1?'s':''} : ${good.map(l=>'<b>'+E(l.name)+'</b>').join(', ')}.`+(bad.length?`<br><small>${bad.length} lien${bad.length>1?'s':''} ignoré${bad.length>1?'s':''} (voir ✕ ci-dessus).</small>`:''):'Aucun lien lisible.');
+  return good;
+}
 async function run(){
   const my=++runId; msgs.innerHTML=''; lock(); setFace('smile','En ligne');
   const who=(typeof me!=='undefined'&&me&&me.name)?me.name:'';
@@ -1522,21 +1537,25 @@ async function run(){
       raw.forEach(u=>httpsOk(u)?ok.push({url:u}):bad.push(u));
       if(bad.length)bot('⚠️ Je n\'ai pas reconnu '+bad.length+' lien'+(bad.length>1?'s':'')+' (il doit commencer par https://) :<br><small>'+bad.slice(0,5).map(E).join('<br>')+(bad.length>5?'<br>…':'')+'</small>');
       if(!ok.length){setFace('sad','Lien non reconnu');await wait(600);setFace('smile','En ligne');continue}
-      links=ok;
+      links=await readLinks(k,ok,my);
+      if(my!==runId)return;
+      if(!links.length){bot('Aucun lien n\'a pu être lu. Renvoie-moi d\'autres liens.');}
     }
     links.forEach((l,i)=>{l.n=i+1});
-    bot(`J'ai reçu <b>${links.length}</b> lien${links.length>1?'s':''}.`);
-    await wait(400);
+    await wait(300);
     let skipAll=false;
     for(const l of links){
       if(skipAll)break;
-      const lab=links.length>1?`le ${LABEL[k]} n°${l.n}`:`le ${LABEL[k]}`;
+      const DE={serie:'de la ',anime:'de l\''}, AR={serie:'la ',anime:'l\''};
+      const nn=links.length>1?` n°${l.n}`:'';
+      const nm=l.name?`<b>${E(l.name)}</b>`:null;
+      const lab=nm?`${AR[k]||'le '}${LABEL[k]} ${nm}`:`${AR[k]||'le '}${LABEL[k]}${nn}`, labDe=nm?`${DE[k]||'du '}${LABEL[k]} ${nm}`:`${DE[k]||'du '}${LABEL[k]}${nn}`;
       if(!media){
-        const v=await ask(`Quelle est la <b>version</b> de ${lab} ? <small>${E(l.url.slice(0,70))}</small>`,[['skip','Passer',true],...(links.length>1?[['all','Passer tout',true]]:[])],'Ex. v1.2.3 …');
+        const v=await ask(`Quelle est la <b>version</b> ${labDe} ? <small>${E(l.url.slice(0,70))}</small>`,[['skip','Passer',true],...(links.length>1?[['all','Passer tout',true]]:[])],'Ex. v1.2.3 …');
         if(my!==runId)return; if(v.chip==='all'){skipAll=true;break} l.version=v.text||'';
       }
       while(true){
-        const d=await ask(`Quel est le <b>lien de téléchargement</b> de ${lab} ?${media?'':' <small>(la version est notée)</small>'}`,[['skip','Passer',true],...(links.length>1?[['all','Passer tout',true]]:[])],'Colle le lien…');
+        const d=await ask(`Quel est le <b>lien de téléchargement</b> ${labDe} ?${media?'':' <small>(la version est notée)</small>'}`,[['skip','Passer',true],...(links.length>1?[['all','Passer tout',true]]:[])],'Colle le lien…');
         if(my!==runId)return; if(d.chip==='all'){skipAll=true;break} if(!d.text){l.dl='';break}
         if(httpsOk(d.text.trim())){l.dl=d.text.trim();break}
         bot('Ce lien doit commencer par https:// — réessaie ou clique sur « Passer ».');
@@ -1547,7 +1566,7 @@ async function run(){
         if(my!==runId)return; if(cs.all){skipAll=true;break} l.cats=cs.cats;
       }
       if(!media){
-        const tu=await ask(`Quel est le <b>tutoriel</b> de ${lab} ? <small>Une ligne = une étape (Maj + Entrée pour passer à la ligne).</small>`,[['skip','Passer',true],...(links.length>1?[['all','Passer tout',true]]:[])],'Étape 1…\nÉtape 2…',true);
+        const tu=await ask(`Quel est le <b>tutoriel</b> ${labDe} ? <small>Une ligne = une étape (Maj + Entrée pour passer à la ligne).</small>`,[['skip','Passer',true],...(links.length>1?[['all','Passer tout',true]]:[])],'Étape 1…\nÉtape 2…',true);
         if(my!==runId)return; if(tu.chip==='all'){skipAll=true;break} l.tuto=(tu.text||'').trim();
       }
     }
