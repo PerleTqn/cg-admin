@@ -1522,6 +1522,70 @@ async function readLinks(k,list,my){
   bot(good.length?`J'ai reconnu <b>${good.length}</b> lien${good.length>1?'s':''} : ${good.map(l=>'<b>'+E(l.name)+'</b>').join(', ')}.`+(bad.length?`<br><small>${bad.length} lien${bad.length>1?'s':''} ignoré${bad.length>1?'s':''} (voir ✕ ci-dessus).</small>`:''):'Aucun lien lisible.');
   return good;
 }
+async function flow(k,links,my){
+  const media=isMedia(k);
+    links.forEach((l,i)=>{l.n=i+1});
+    await wait(300);
+    let skipAll=false;
+    for(const l of links){
+      if(skipAll)break;
+      const DE={serie:'de la ',anime:'de l\''}, AR={serie:'la ',anime:'l\''};
+      const nn=links.length>1?` n°${l.n}`:'';
+      const nm=l.name?`<b>${E(l.name)}</b>`:null;
+      const lab=nm?`${AR[k]||'le '}${LABEL[k]} ${nm}`:`${AR[k]||'le '}${LABEL[k]}${nn}`, labDe=nm?`${DE[k]||'du '}${LABEL[k]} ${nm}`:`${DE[k]||'du '}${LABEL[k]}${nn}`;
+      if(!media){
+        const v=await ask(`Quelle est la <b>version</b> ${labDe} ? <small>${E(l.url.slice(0,70))}</small>`,[['skip','Passer',true],...(links.length>1?[['all','Passer tout',true]]:[])],'Ex. v1.2.3 …');
+        if(my!==runId)return false; if(v.chip==='all'){skipAll=true;break} l.version=v.text||'';
+      }
+      while(true){
+        const d=await ask(`Quel est le <b>lien de téléchargement</b> ${labDe} ?${media?'':' <small>(la version est notée)</small>'}`,[['skip','Passer',true],...(links.length>1?[['all','Passer tout',true]]:[])],'Colle le lien…');
+        if(my!==runId)return false; if(d.chip==='all'){skipAll=true;break} if(!d.text){l.dl='';break}
+        if(httpsOk(d.text.trim())){l.dl=d.text.trim();if(/^https:\/\/([\w-]+\.)*1fichier\.com\//i.test(l.dl)){try{const z=await api('/admin/filesize',{url:l.dl});if(z&&z.found){l.size=z.size.replace('.',',')+' '+z.unit;const nb=parseFloat(z.size);l.sizeGb=z.unit==='To'?nb*1000:z.unit==='Mo'?nb/1000:nb}else{l.sizeFail=true}}catch(e){l.sizeFail=true}}break}
+        bot('Ce lien doit commencer par https:// — réessaie ou clique sur « Passer ».');
+      }
+      if(skipAll)break;
+      if(k==='games'&&typeof GAME_CATS!=='undefined'){
+        const cs=await askMulti(`Quelles <b>catégories</b> pour ${lab} ? <small>Coche puis valide.</small>`,GAME_CATS.map(x=>Array.isArray(x)?x[0]:x));
+        if(my!==runId)return false; if(cs.all){skipAll=true;break} l.cats=cs.cats;
+      }
+      if(!media){
+        const tu=await ask(`Quel est le <b>tutoriel</b> ${labDe} ? <small>Une ligne = une étape (Maj + Entrée pour passer à la ligne).</small>`,[['skip','Passer',true],...(links.length>1?[['all','Passer tout',true]]:[])],'Étape 1…\nÉtape 2…',true);
+        if(my!==runId)return false; if(tu.chip==='all'){skipAll=true;break} l.tuto=(tu.text||'').trim();
+      }
+    }
+    await fill(k,links,my);
+    return my===runId;
+}
+const hostOf=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch{return''}};
+const GAME_H=/(^|\.)(steampowered\.com|steamcommunity\.com|epicgames\.com|gog\.com|ea\.com|ubisoft\.com|ubi\.com)$/i;
+const MEDIA_H=/(^|\.)(allocine\.fr|imdb\.com|themoviedb\.org|netflix\.com|disneyplus\.com|primevideo\.com)$/i;
+async function auto(text,allowed,my){
+  const raw=[...new Set(text.split(/\s+/).filter(Boolean))], ok=[], bad=[];
+  raw.forEach(u=>httpsOk(u)?ok.push({url:u}):bad.push(u));
+  if(bad.length)bot('⚠️ Je n\'ai pas reconnu '+bad.length+' lien'+(bad.length>1?'s':'')+' (il doit commencer par https:// ) :<br><small>'+bad.slice(0,5).map(E).join('<br>')+(bad.length>5?'<br>…':'')+'</small>');
+  if(!ok.length){setFace('sad','Lien non reconnu');await wait(600);setFace('smile','En ligne');return false}
+  const keys=allowed.map(a=>a[0]);
+  const games=ok.filter(l=>GAME_H.test(hostOf(l.url))), media=ok.filter(l=>MEDIA_H.test(hostOf(l.url))), other=ok.filter(l=>!games.includes(l)&&!media.includes(l));
+  let all=[];
+  if(games.length){ const g=await readLinks('games',games,my); if(my!==runId)return true; g.forEach(l=>l.k='games'); all=all.concat(g); }
+  if(media.length){ const m=await readLinks('film',media,my); if(my!==runId)return true; m.forEach(l=>{const t=l.r&&l.r.fields&&l.r.fields.type; l.k=['film','serie','anime'].includes(t)?t:'film'}); all=all.concat(m); }
+  if(other.length){
+    const c=await ask(`Je ne reconnais pas le site de ${other.length>1?'ces '+other.length+' liens':'ce lien'}. C'est quelle <b>catégorie</b> ?`,allowed.map(([k,l])=>[k,l]));
+    if(my!==runId)return true;
+    const o=await readLinks(c.chip,other,my); if(my!==runId)return true; o.forEach(l=>l.k=c.chip); all=all.concat(o);
+  }
+  const refused=all.filter(l=>!keys.includes(l.k));
+  if(refused.length)bot('🚫 Ton compte n\'a pas le droit d\'ajouter : '+[...new Set(refused.map(l=>LABEL[l.k]))].join(', ')+'. '+refused.length+' lien'+(refused.length>1?'s':'')+' ignoré'+(refused.length>1?'s':'')+'.');
+  all=all.filter(l=>keys.includes(l.k));
+  if(!all.length){bot('Rien à ajouter avec ces liens.');return true}
+  const order=['games','software','graphics','film','serie','anime'];
+  const groups=order.map(k=>[k,all.filter(l=>l.k===k)]).filter(g=>g[1].length);
+  for(const [k,g] of groups){
+    if(groups.length>1)bot(`Catégorie suivante : <b>${LABEL[k]}</b> (${g.length} lien${g.length>1?'s':''}).`);
+    if(!(await flow(k,g,my)))return true;
+  }
+  return true;
+}
 async function run(){
   const my=++runId; msgs.innerHTML=''; lock(); setFace('smile','En ligne');
   const who=(typeof me!=='undefined'&&me&&me.name)?me.name:'';
@@ -1529,8 +1593,17 @@ async function run(){
   while(true){
     const allowed=CATS_UI.filter(([k])=>me&&me.permissions&&me.permissions[PERM_OF[REAL[k]]]);
     if(!allowed.length){bot('Ton compte n\'a le droit d\'ajouter aucun type de contenu.');return}
-    const r=await ask('Que voulez-vous ajouter aujourd\'hui ?',allowed.map(([k,l])=>[k,l]));
-    if(my!==runId)return; const k=r.chip, media=isMedia(k);
+    const r=await ask('Que veux-tu ajouter aujourd\'hui ? <small>Clique sur une catégorie, ou colle directement tes liens : je devine le type.</small>',allowed.map(([k,l])=>[k,l]),'Ou colle tes liens ici…',true);
+    if(my!==runId)return;
+    if(r.text){
+      const did=await auto(r.text,allowed,my); if(my!==runId)return;
+      if(!did)continue;
+      const nx0=await ask('Autre chose à ajouter ?',[['more','Ajouter autre chose'],['end','C\'est tout',true]]);
+      if(my!==runId)return;
+      if(nx0.chip==='end'){bot('Parfait, à bientôt ! 👋 <small>Rien n\'est publié : tu publies depuis la liste, quand tu veux.</small>');setFace('smile','En ligne');return}
+      continue;
+    }
+    const k=r.chip, media=isMedia(k);
     const lk=k==='games'?'liens <b>Steam</b> (ou Epic, GOG, EA, Ubisoft…)':media?'liens <b>Allociné</b> ou <b>IMDb</b> (ou TMDB, Netflix, Disney+, Prime Video)':'liens (site officiel ou boutique)';
     let links=[];
     while(!links.length){
@@ -1544,37 +1617,7 @@ async function run(){
       if(my!==runId)return;
       if(!links.length){bot('Aucun lien n\'a pu être lu. Renvoie-moi d\'autres liens.');}
     }
-    links.forEach((l,i)=>{l.n=i+1});
-    await wait(300);
-    let skipAll=false;
-    for(const l of links){
-      if(skipAll)break;
-      const DE={serie:'de la ',anime:'de l\''}, AR={serie:'la ',anime:'l\''};
-      const nn=links.length>1?` n°${l.n}`:'';
-      const nm=l.name?`<b>${E(l.name)}</b>`:null;
-      const lab=nm?`${AR[k]||'le '}${LABEL[k]} ${nm}`:`${AR[k]||'le '}${LABEL[k]}${nn}`, labDe=nm?`${DE[k]||'du '}${LABEL[k]} ${nm}`:`${DE[k]||'du '}${LABEL[k]}${nn}`;
-      if(!media){
-        const v=await ask(`Quelle est la <b>version</b> ${labDe} ? <small>${E(l.url.slice(0,70))}</small>`,[['skip','Passer',true],...(links.length>1?[['all','Passer tout',true]]:[])],'Ex. v1.2.3 …');
-        if(my!==runId)return; if(v.chip==='all'){skipAll=true;break} l.version=v.text||'';
-      }
-      while(true){
-        const d=await ask(`Quel est le <b>lien de téléchargement</b> ${labDe} ?${media?'':' <small>(la version est notée)</small>'}`,[['skip','Passer',true],...(links.length>1?[['all','Passer tout',true]]:[])],'Colle le lien…');
-        if(my!==runId)return; if(d.chip==='all'){skipAll=true;break} if(!d.text){l.dl='';break}
-        if(httpsOk(d.text.trim())){l.dl=d.text.trim();if(/^https:\/\/([\w-]+\.)*1fichier\.com\//i.test(l.dl)){try{const z=await api('/admin/filesize',{url:l.dl});if(z&&z.found){l.size=z.size.replace('.',',')+' '+z.unit;const nb=parseFloat(z.size);l.sizeGb=z.unit==='To'?nb*1000:z.unit==='Mo'?nb/1000:nb}else{l.sizeFail=true}}catch(e){l.sizeFail=true}}break}
-        bot('Ce lien doit commencer par https:// — réessaie ou clique sur « Passer ».');
-      }
-      if(skipAll)break;
-      if(k==='games'&&typeof GAME_CATS!=='undefined'){
-        const cs=await askMulti(`Quelles <b>catégories</b> pour ${lab} ? <small>Coche puis valide.</small>`,GAME_CATS.map(x=>Array.isArray(x)?x[0]:x));
-        if(my!==runId)return; if(cs.all){skipAll=true;break} l.cats=cs.cats;
-      }
-      if(!media){
-        const tu=await ask(`Quel est le <b>tutoriel</b> ${labDe} ? <small>Une ligne = une étape (Maj + Entrée pour passer à la ligne).</small>`,[['skip','Passer',true],...(links.length>1?[['all','Passer tout',true]]:[])],'Étape 1…\nÉtape 2…',true);
-        if(my!==runId)return; if(tu.chip==='all'){skipAll=true;break} l.tuto=(tu.text||'').trim();
-      }
-    }
-    await fill(k,links,my);
-    if(my!==runId)return;
+    if(!(await flow(k,links,my)))return;
     const nx=await ask('Autre chose à ajouter ?',[['more','Ajouter autre chose'],['end','C\'est tout',true]]);
     if(my!==runId)return;
     if(nx.chip==='end'){bot('Parfait, à bientôt ! 👋 <small>Rien n\'est publié : tu publies depuis la liste, quand tu veux.</small>');setFace('smile','En ligne');return}
