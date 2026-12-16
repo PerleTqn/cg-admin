@@ -370,7 +370,7 @@ body.no-anim ol.list li.fresh{animation:none!important}
 #cgbPanel small{color:#9a98c4}
 #cgbPanel .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 #cgbPanel .chip{background:#2a2360;border:1px solid #4a3f94;color:#ecebff;border-radius:99px;padding:8px 13px;font-size:13px;cursor:pointer;font-weight:600;font-family:inherit}
-#cgbPanel .chip:hover{background:#7c5cff;border-color:#7c5cff}#cgbPanel .chip.cgghost{background:none;border-style:dashed;color:#9a98c4;font-weight:500}#cgbPanel .chip[disabled]{opacity:.45;pointer-events:none}
+#cgbPanel .chip:hover{background:#7c5cff;border-color:#7c5cff}#cgbPanel .chip.cgsoft{background:#221c4d;border-color:#3a3070;color:#cfcdf5;font-weight:600}#cgbPanel .chip.cgsoft:hover{background:#7c5cff;border-color:#7c5cff;color:#fff}#cgbPanel .chip.cgsel{background:linear-gradient(135deg,#7c5cff,#c06bff);border-color:#c06bff;color:#fff}#cgbPanel .chip[disabled]{opacity:.45;pointer-events:none}
 #cgbPanel .task{display:flex;align-items:center;gap:8px;font-size:12.5px;padding:3px 0;color:#9a98c4}#cgbPanel .task.done{color:#ecebff}#cgbPanel .task.warn{color:#ffb020}#cgbPanel .task.cgerr{color:#ff6b81}#cgbPanel .task .i{width:16px;text-align:center}
 #cgbPanel .spin{display:inline-block;width:11px;height:11px;border:2px solid #7c5cff55;border-top-color:#52f1e2;border-radius:50%;animation:cgbSp .7s linear infinite}@keyframes cgbSp{to{rotate:360deg}}
 #cgbPanel .res{background:#16122f;border:1px solid #2a2648;border-radius:12px;padding:10px;margin-top:8px}
@@ -1459,7 +1459,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const scroll=()=>{msgs.scrollTop=msgs.scrollHeight};
 let chipCb=null,textCb=null;
 function bot(html,chips){const d=document.createElement('div');d.className='m b';d.innerHTML=html;msgs.appendChild(d);
-  if(chips){const c=document.createElement('div');c.className='chips';chips.forEach(([k,l,g])=>{const b=document.createElement('button');b.type='button';b.className='chip'+(g?' cgghost':'');b.textContent=l;b.onclick=()=>{c.querySelectorAll('button').forEach(x=>x.disabled=true);you(l.replace(/^[^\wÀ-ÿ–]+/,''));if(chipCb)chipCb(k)};c.appendChild(b)});d.appendChild(c)}
+  if(chips){const c=document.createElement('div');c.className='chips';chips.forEach(([k,l,g])=>{const b=document.createElement('button');b.type='button';b.className='chip'+(g?' cgsoft':'');b.textContent=l;b.onclick=()=>{c.querySelectorAll('button').forEach(x=>x.disabled=true);you(l.replace(/^[^\wÀ-ÿ–]+/,''));if(chipCb)chipCb(k)};c.appendChild(b)});d.appendChild(c)}
   scroll();return d}
 function you(t){const d=document.createElement('div');d.className='m u';d.textContent=t;msgs.appendChild(d);scroll()}
 function lock(){txt.disabled=true;sendB.disabled=true;txt.value='';hint.textContent=''}
@@ -1469,10 +1469,11 @@ function ask(html,chips,ph,multi){return new Promise(res=>{const my=runId;bot(ht
   textCb=t=>{chipCb=null;textCb=null;lock();you(t);if(my===runId)res({text:t})};unlock(ph||'Écris ici…',multi)})}
 function askMulti(html,opts){return new Promise(res=>{const my=runId;const d=bot(html);const c=document.createElement('div');c.className='chips';const sel=new Set();
   const done=v=>{chipCb=null;textCb=null;lock();c.querySelectorAll('button').forEach(x=>x.disabled=true);if(my===runId)res(v)};
-  opts.forEach(o=>{const b=document.createElement('button');b.type='button';b.className='chip cgghost';b.textContent=o;b.onclick=()=>{if(sel.has(o)){sel.delete(o);b.className='chip cgghost'}else{sel.add(o);b.className='chip'}};c.appendChild(b)});
+  const EMO={'solo':'👤','multijoueur disponible':'👥','early access':'🧩','multijoueur non disponible':'❌','pegi +18':'🔞','hypervisor':'✨'};
+  opts.forEach(o=>{const b=document.createElement('button');b.type='button';b.className='chip cgsoft';const em=EMO[String(o).trim().toLowerCase()];b.textContent=(em?em+' ':'')+o;b.onclick=()=>{if(sel.has(o)){sel.delete(o);b.className='chip cgsoft'}else{sel.add(o);b.className='chip cgsel'}};c.appendChild(b)});
   const ok=document.createElement('button');ok.type='button';ok.className='chip';ok.textContent='✔ Valider';ok.style.borderColor='#3ddc97';ok.onclick=()=>{you(sel.size?[...sel].join(', '):'Aucune');done({cats:[...sel]})};
-  const sk=document.createElement('button');sk.type='button';sk.className='chip cgghost';sk.textContent='Passer';sk.onclick=()=>{you('Passer');done({cats:[]})};
-  const al=document.createElement('button');al.type='button';al.className='chip cgghost';al.textContent='Passer tout';al.onclick=()=>{you('Passer tout');done({all:true})};
+  const sk=document.createElement('button');sk.type='button';sk.className='chip cgsoft';sk.textContent='Passer';sk.onclick=()=>{you('Passer');done({cats:[]})};
+  const al=document.createElement('button');al.type='button';al.className='chip cgsoft';al.textContent='Passer tout';al.onclick=()=>{you('Passer tout');done({all:true})};
   c.append(ok,sk,al);d.appendChild(c);scroll();lock()})}
 function submit(){const t=txt.value.trim();if(!t||!textCb)return;textCb(t)}
 sendB.onclick=submit;
@@ -1559,7 +1560,7 @@ async function run(){
       while(true){
         const d=await ask(`Quel est le <b>lien de téléchargement</b> ${labDe} ?${media?'':' <small>(la version est notée)</small>'}`,[['skip','Passer',true],...(links.length>1?[['all','Passer tout',true]]:[])],'Colle le lien…');
         if(my!==runId)return; if(d.chip==='all'){skipAll=true;break} if(!d.text){l.dl='';break}
-        if(httpsOk(d.text.trim())){l.dl=d.text.trim();if(/^https:\/\/([\w-]+\.)*1fichier\.com\//i.test(l.dl)){try{const z=await api('/admin/filesize',{url:l.dl});if(z&&z.found){l.size=z.size.replace('.',',')+' '+z.unit;const nb=parseFloat(z.size);l.sizeGb=z.unit==='To'?nb*1000:z.unit==='Mo'?nb/1000:nb}else{l.sizeFail=true}}catch(e){l.sizeFail=true}}break}
+        if(httpsOk(d.text.trim())){l.dl=d.text.trim();if(/^https:\/\/([\w-]+\.)*1fichier\.com\//i.test(l.dl)){try{const z=await api('/admin/filesize',{url:l.dl});if(z&&z.found){l.size=z.size.replace('.',',')+' '+z.unit;const nb=parseFloat(z.size);l.sizeGb=z.unit==='To'?nb*1000:z.unit==='Mo'?nb/1000:nb}else{l.sizeFail=true;l.sizeWhy=(z&&z.error)||'taille introuvable sur la page'}}catch(e){l.sizeFail=true;l.sizeWhy=(e&&e.message)||'erreur inconnue'}}break}
         bot('Ce lien doit commencer par https:// — réessaie ou clique sur « Passer ».');
       }
       if(skipAll)break;
@@ -1609,7 +1610,7 @@ async function fill(k,links,my){
     f.downloadUrl?p.push('<b>✓</b> Lien de téléchargement'):miss.push('lien de téléchargement');
     if(!media){f.tutorial?p.push('<b>✓</b> Tutoriel'):miss.push('tutoriel')}
     if(k==='games'){f.categories&&f.categories.length?p.push('<b>✓</b> Catégories'):miss.push('catégories')}
-    if(o.l.sizeAdded)p.push('<b>✓</b> '+(media?'Taille ':'Stockage ')+E(o.l.size));else if(o.l.sizeFail)miss.push(media?'taille (1fichier illisible : remplis le champ « Taille » à la main)':'stockage (taille 1fichier illisible : ajoute la ligne « Stockage : … » à la main)');
+    if(o.l.sizeAdded)p.push('<b>✓</b> '+(media?'Taille ':'Stockage ')+E(o.l.size));else if(o.l.sizeFail)miss.push(media?'taille (remplis le champ « Taille » à la main). Raison : '+E(o.l.sizeWhy||'inconnue'):'stockage (ajoute la ligne « Stockage : … » à la main). Raison : '+E(o.l.sizeWhy||'inconnue'));
     f.coverUrl?p.push('<b>✓</b> Jaquette'):miss.push('jaquette');
     o.portrait&&f.portraitUrl?p.push('<b>✓</b> Portrait'):miss.push('jaquette portrait (à ajouter à la main dans le dossier img)');
     html+=`<div class="res"><div class="h"><span>${E(f.title)}</span><span style="color:#ffb020;font-size:11px">BROUILLON</span></div><div class="f">${p.join(' · ')}${miss.length?'<br><i>⚠ Manque : '+miss.join(', ')+'</i>':''}</div></div>`;
