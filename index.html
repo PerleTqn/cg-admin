@@ -1560,7 +1560,7 @@ async function run(){
       while(true){
         const d=await ask(`Quel est le <b>lien de téléchargement</b> ${labDe} ?${media?'':' <small>(la version est notée)</small>'}`,[['skip','Passer',true],...(links.length>1?[['all','Passer tout',true]]:[])],'Colle le lien…');
         if(my!==runId)return; if(d.chip==='all'){skipAll=true;break} if(!d.text){l.dl='';break}
-        if(httpsOk(d.text.trim())){l.dl=d.text.trim();if(/^https:\/\/([\w-]+\.)*1fichier\.com\//i.test(l.dl)){try{const z=await api('/admin/filesize',{url:l.dl});if(z&&z.found){l.size=z.size.replace('.',',')+' '+z.unit;const nb=parseFloat(z.size);l.sizeGb=z.unit==='To'?nb*1000:z.unit==='Mo'?nb/1000:nb}else{l.sizeFail=true;l.sizeWhy=(z&&z.error)||'taille introuvable sur la page'}}catch(e){l.sizeFail=true;l.sizeWhy=(e&&e.message)||'erreur inconnue'}}break}
+        if(httpsOk(d.text.trim())){l.dl=d.text.trim();if(/^https:\/\/([\w-]+\.)*1fichier\.com\//i.test(l.dl)){try{const z=await api('/admin/filesize',{url:l.dl});if(z&&z.found){l.size=z.size.replace('.',',')+' '+z.unit;const nb=parseFloat(z.size);l.sizeGb=z.unit==='To'?nb*1000:z.unit==='Mo'?nb/1000:nb}else{l.sizeFail=true}}catch(e){l.sizeFail=true}}break}
         bot('Ce lien doit commencer par https:// — réessaie ou clique sur « Passer ».');
       }
       if(skipAll)break;
@@ -1610,7 +1610,7 @@ async function fill(k,links,my){
     f.downloadUrl?p.push('<b>✓</b> Lien de téléchargement'):miss.push('lien de téléchargement');
     if(!media){f.tutorial?p.push('<b>✓</b> Tutoriel'):miss.push('tutoriel')}
     if(k==='games'){f.categories&&f.categories.length?p.push('<b>✓</b> Catégories'):miss.push('catégories')}
-    if(o.l.sizeAdded)p.push('<b>✓</b> '+(media?'Taille ':'Stockage ')+E(o.l.size));else if(o.l.sizeFail)miss.push(media?'taille (remplis le champ « Taille » à la main). Raison : '+E(o.l.sizeWhy||'inconnue'):'stockage (ajoute la ligne « Stockage : … » à la main). Raison : '+E(o.l.sizeWhy||'inconnue'));
+    if(o.l.sizeAdded)p.push('<b>✓</b> '+(media?'Taille ':'Stockage ')+E(o.l.size));else if(o.l.sizeFail)miss.push(media?'taille (1fichier illisible : remplis le champ « Taille » à la main)':'stockage (taille 1fichier illisible : ajoute la ligne « Stockage : … » à la main)');
     f.coverUrl?p.push('<b>✓</b> Jaquette'):miss.push('jaquette');
     o.portrait&&f.portraitUrl?p.push('<b>✓</b> Portrait'):miss.push('jaquette portrait (à ajouter à la main dans le dossier img)');
     html+=`<div class="res"><div class="h"><span>${E(f.title)}</span><span style="color:#ffb020;font-size:11px">BROUILLON</span></div><div class="f">${p.join(' · ')}${miss.length?'<br><i>⚠ Manque : '+miss.join(', ')+'</i>':''}</div></div>`;
