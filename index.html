@@ -1676,14 +1676,21 @@ async function searchFlow(q,allowed,my){
   bOk.style.borderColor='#3ddc97'; bOk.disabled=true;
   const upd=()=>{ bOk.textContent='✔ Ajouter la sélection ('+sel.size+')'; bOk.disabled=!sel.size; };
   let n=0;
-  for(const k of ['games','film','serie','anime']){
-    const g=list.filter(x=>x.kind===k); if(!g.length)continue;
-    const h=document.createElement('div'); h.className='cggrp'; h.textContent=REC_EMO[k]+' '+REC_GRP[k]; wrap.appendChild(h);
+  const SECTIONS=[
+    {titre:'🎮 Jeux Steam',          test:x=>x.kind==='games'&&x.source!=='RAWG'},
+    {titre:'🎮 Jeux hors Steam (RAWG)',aide:'Des jeux qui ne sont pas sur Steam : si le jeu existe sur Steam, utilise celui de la section du dessus.',test:x=>x.kind==='games'&&x.source==='RAWG'},
+    {titre:'🎬 Films',  test:x=>x.kind==='film'},
+    {titre:'📺 Séries', test:x=>x.kind==='serie'},
+    {titre:'🌸 Animés', test:x=>x.kind==='anime'}];
+  for(const sec of SECTIONS){
+    const g=list.filter(sec.test); if(!g.length)continue;
+    const h=document.createElement('div'); h.className='cggrp'; h.textContent=sec.titre; wrap.appendChild(h);
+    if(sec.aide){ const a=document.createElement('small'); a.textContent=sec.aide; a.style.cssText='display:block;color:#a8a4d6;margin-top:-2px'; wrap.appendChild(a); }
     g.forEach(x=>{
       const i=list.indexOf(x), b=document.createElement('button'); b.type='button';
       b.className='chip cgsoft cgres'+(x.dup==='exact'?' cgdup':''); b.style.animationDelay=(n++*60)+'ms';
       const meta=E(x.source+' · '+x.ref)+(x.dup==='exact'?' · <b>Déjà dans le catalogue</b>':'')+(x.dup==='probable'?' · <span class="cgmaybe">⚠ à vérifier (même nom)</span>':'');
-      b.innerHTML='<span>'+(x.dup==='exact'?'⛔':REC_EMO[k])+'</span><span class="cgnom">'+E(x.title)+(x.year?' <small style="display:inline;color:inherit;opacity:.8">· '+E(x.year)+'</small>':'')+'<small>'+meta+'</small></span>';
+      b.innerHTML='<span>'+(x.dup==='exact'?'⛔':REC_EMO[x.kind])+'</span><span class="cgnom">'+E(x.title)+(x.year?' <small style="display:inline;color:inherit;opacity:.8">· '+E(x.year)+'</small>':'')+'<small>'+meta+'</small></span>';
       if(x.dup==='exact'){ b.disabled=true; b.tabIndex=-1; }
       else b.onclick=()=>{ if(sel.has(i)){sel.delete(i);b.classList.remove('cgsel')}else{sel.add(i);b.classList.add('cgsel')} upd(); };
       wrap.appendChild(b);
