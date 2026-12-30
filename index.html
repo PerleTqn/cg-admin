@@ -1255,6 +1255,16 @@ function probeImg(url, ms = 9000){
     im.onload = () => end({ w: im.naturalWidth, h: im.naturalHeight }); im.onerror = () => end(null); setTimeout(() => end(null), ms); im.src = url; });
 }
 async function findPortrait(it, cat){
+  // Films, séries, animés : l'affiche officielle vient de TMDB (jamais de SteamGridDB, qui est réservé aux jeux)
+  if (cat === 'media') {
+    try {
+      const r = await api('/admin/portrait', { category: 'media', tmdbId: it.tmdbId || '', title: it.title || '', year: it.releaseYear || '', type: it.type || '' });
+      const f = r && r.result;
+      if (f && f.url) { const p = await probeImg(f.url); if (p && p.h / p.w >= 1.3) return { url: f.url, how: f.how || 'TMDB (affiche officielle)' }; }
+    } catch (ex) { /* on passe à la couverture */ }
+    if (it.coverUrl) { const r = await probeImg(it.coverUrl); if (r && r.h / r.w >= 1.3) return { url: it.coverUrl, how: 'La couverture est déjà au format portrait' }; }
+    return null;
+  }
   const text = [it.coverUrl, it.bannerUrl].filter(Boolean).join(' ');
   const m = text.match(STEAM_ID);
   if (m) {
@@ -1526,7 +1536,7 @@ async function fillOne(k,l){
   const f={...(r.fields||{})};
   let portrait=true;
   if(!f.portraitUrl){
-    try{const p=await findPortrait({coverUrl:f.coverUrl,bannerUrl:f.bannerUrl,title:f.title||''},cat); if(p&&p.url)f.portraitUrl=p.url; else portrait=false}catch{portrait=false}
+    try{const p=await findPortrait({coverUrl:f.coverUrl,bannerUrl:f.bannerUrl,title:f.title||'',tmdbId:f.tmdbId,releaseYear:f.releaseYear,type:f.type||(isMedia(k)?k:'')},cat); if(p&&p.url)f.portraitUrl=p.url; else portrait=false}catch{portrait=false}
   }
   if(isMedia(k)) f.type=k;
   { const ms=String(l.url||'').match(/steampowered\.com\/app\/(\d+)/i), mt=String(l.url||'').match(/themoviedb\.org\/(movie|tv)\/(\d+)/i);
@@ -1546,6 +1556,33 @@ async function fillOne(k,l){
 }
 function refreshPage(k){ try{ const cat=REAL[k]; if(visibleTabs().includes(cat)&&current!==cat){current=cat;filter='';selMode=false;picked.clear();const s=document.querySelector('#search');if(s)s.value='';} render(); }catch(e){} }
 
+
+/* ===== Doublons des liens collés : comparés au catalogue (publié + brouillons, hors suppressions) et entre eux ===== */
+const nomNormalise = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+const APPID_STEAM = /steam(?:static|powered)?\.com\/(?:[a-z_]+\/)*?(?:apps?)\/(\d+)/i;
+const appIdSteamDe = it => { if (it.steamAppId) return String(it.steamAppId); for (const u of [it.coverUrl, it.bannerUrl, it.portraitUrl, it.downloadUrl, it.trailerUrl]) { const m = String(u || '').match(APPID_STEAM); if (m) return m[1]; } return ''; };
+const tmdbIdDe = it => { if (it.tmdbId) return String(it.tmdbId); const m = String(it.infoUrl || '').match(/themoviedb\.org\/(movie|tv)\/(\d+)/i); return m ? m[1] + ':' + m[2] : ''; };
+// Renvoie { sorte: 'exact' | 'probable' | 'liste', avec } ou null si le lien n'existe pas encore
+function doublonDuLien(k, l, dejaLus) {
+  const f = (l.r && l.r.fields) || {}, nom = nomNormalise(f.title || l.name);
+  const media = isMedia(k), cat = REAL[k];
+  const vivants = ((catalog.items && catalog.items[cat]) || []).filter(i => i && i._status !== 'deleted');
+  let id = '';
+  if (media) { const m = String(l.url || '').match(/themoviedb\.org\/(movie|tv)\/(\d+)/i); id = (m && m[1] + ':' + m[2]) || tmdbIdDe(f); }
+  else { const m = String(l.url || '').match(/steampowered\.com\/app\/(\d+)/i); id = l.steamAppId || (m && m[1]) || appIdSteamDe(f); }
+  for (const it of vivants) {
+    const idIt = media ? tmdbIdDe(it) : appIdSteamDe(it);
+    if (id && idIt && id === idIt) return { sorte: 'exact', avec: it.title };
+  }
+  for (const it of vivants) {
+    const idIt = media ? tmdbIdDe(it) : appIdSteamDe(it);
+    if (nomNormalise(it.title) === nom && nom && (!id || !idIt) && (!media || !f.type || !it.type || f.type === it.type)) return { sorte: 'probable', avec: it.title };
+  }
+  for (const v of dejaLus) { if ((id && v.id && v.id === id) || (nom && v.nom === nom && (!id || !v.id))) return { sorte: 'liste', avec: v.titre }; }
+  dejaLus.push({ id, nom, titre: f.title || l.name });
+  return null;
+}
+
 async function readLinks(k,list,my){
   setFace('chat','Lecture des liens…');
   const box=bot('Je lis tes liens, un instant…<div class="tk"></div>'); const tk=box.querySelector('.tk');
@@ -1556,9 +1593,16 @@ async function readLinks(k,list,my){
     scroll(); } };
   await Promise.all([worker(),worker(),worker()]);
   if(my!==runId) return [];
-  good=list.filter(l=>l.r); bad=list.filter(l=>l.err);
-  setFace(good.length?'smile':'sad','En ligne');
-  bot(good.length?`J'ai reconnu <b>${good.length}</b> lien${good.length>1?'s':''} : ${good.map(l=>'<b>'+E(l.name)+'</b>').join(', ')}.`+(bad.length?`<br><small>${bad.length} lien${bad.length>1?'s':''} ignoré${bad.length>1?'s':''} (voir ✕ ci-dessus).</small>`:''):'Aucun lien lisible.');
+  const lus=list.filter(l=>l.r); bad=list.filter(l=>l.err);
+  // Doublons : les contenus déjà dans le catalogue (ou collés deux fois) ne sont ni demandés ni ajoutés
+  const dejaLus=[], exacts=[], probables=[], repetes=[];
+  good=lus.filter(l=>{ const d=doublonDuLien(k,l,dejaLus); if(!d) return true; (d.sorte==='exact'?exacts:d.sorte==='probable'?probables:repetes).push({l,avec:d.avec}); return false; });
+  setFace(lus.length?'smile':'sad','En ligne');
+  const noms=x=>x.map(y=>'<b>'+E(y.l.name)+'</b>').join(', ');
+  const doublons=(exacts.length?`<br>⛔ <b>Déjà dans le catalogue</b> (${exacts.length}), pas ajouté${exacts.length>1?'s':''} : ${noms(exacts)}.`:'')
+    +(probables.length?`<br>⚠️ <b>Même nom qu'un contenu du catalogue</b> (${probables.length}), pas ajouté${probables.length>1?'s':''} : ${noms(probables)}. <small>Si c'est un autre contenu, ajoute-le avec l'ajout manuel.</small>`:'')
+    +(repetes.length?`<br>🔁 <b>Collé plusieurs fois</b> (${repetes.length}) : ${noms(repetes)}, gardé une seule fois.`:'');
+  bot((good.length?`J'ai reconnu <b>${good.length}</b> lien${good.length>1?'s':''} à ajouter : ${good.map(l=>'<b>'+E(l.name)+'</b>').join(', ')}.`:(lus.length?'Aucun nouveau contenu à ajouter.':'Aucun lien lisible.'))+doublons+(bad.length?`<br><small>${bad.length} lien${bad.length>1?'s':''} ignoré${bad.length>1?'s':''} (voir ✕ ci-dessus).</small>`:''));
   return good;
 }
 async function flow(k,links,my){
@@ -1777,7 +1821,7 @@ async function run(){
       if(!ok.length){setFace('sad','Lien non reconnu');await wait(600);setFace('smile','En ligne');continue}
       links=await readLinks(k,ok,my);
       if(my!==runId)return;
-      if(!links.length){bot('Aucun lien n\'a pu être lu. Renvoie-moi d\'autres liens.');}
+      if(!links.length){bot('Aucun lien à ajouter. Renvoie-moi d\'autres liens.');}
     }
     if(!(await flow(k,links,my)))return;
     const nx=await ask('Autre chose à ajouter ?',[['more','Ajouter autre chose'],['end','C\'est tout',true]]);
